@@ -495,8 +495,8 @@ ikiye bölündü:
 | rapor | 157 kırpma / 34 plaka | **hiçbir karara girmez** |
 
 Üç küme (eğitim / seçim / rapor) plaka metni bazında **tamamen ayrık** —
-doğrulandı. Tek istisna bir yakın çift: eğitimdeki `34FY3424` ile rapordaki
-`34FT3424` bir karakter farklı.
+doğrulandı. Tek istisna bir yakın çift: eğitimdeki bir plaka ile rapordaki
+bir plaka tek harfte ayrılıyor (Y ve T).
 
 ### Sonuç — rapor kümesi, ince ayar öncesi ve sonrası
 
@@ -509,7 +509,7 @@ doğrulandı. Tek istisna bir yakın çift: eğitimdeki `34FY3424` ile rapordaki
 | kırpma tam dizi | 0.102 | 0.758 |
 
 **Son satırı manşet yapmıyoruz.** Rapor kümesinde plaka başına kırpma sayısı
-ortanca 1 ama en çok 70: tek bir plaka (`34KF2718`) 157 kırpmanın 70'i, yani
+ortanca 1 ama en çok 70: tek bir plaka 157 kırpmanın 70'i, yani
 %45'i. Kırpma bazında ölçmek o plakayı 70 kez saymak demek. Bölüm 9'da kurulan
 kural burada bir kez daha karşılığını buldu — **gerçek payda plaka**.
 
@@ -577,7 +577,7 @@ değil.
 
 Dilbilgisi: il 01-81, 1-3 harf (Q/W/X yok), 2-4 rakam, geçerli (harf, rakam)
 çiftleri (1,4) (2,3) (2,4) (3,2) (3,3). 272 gerçek plakanın **270'ini** kabul
-ediyor. Etmediği ikisi `013426` ve `E83KZV` — hiçbir Türk plakası biçimine
+ediyor. Etmediği ikisinin biri altı rakam, öteki harfle başlıyor. Hiçbir Türk plakası biçimine
 uymuyorlar, muhtemelen etiketleme hatası. **Kısıtın bedeli bu:** biçime
 uymayan plaka artık asla doğru okunamaz. %0.7 ve bilerek ödendi.
 
@@ -601,11 +601,11 @@ Düzelttikleri tam da beklenen sınıf — biçim bilgisiyle ayırt edilebilen t
 karakter hataları:
 
 ```
-349Y8229   -> 34RY8229     9/R
-34JF5O99   -> 34JF5099     O/0
-350FU335   -> 35CFU335     0/C
-34KJGB14   -> 34KJG814     B/8
-34KF271I8  -> 34KF2718     fazladan I
+··9·····   -> ··R·····     9/R
+·····O··   -> ·····0··     O/0
+··0·····   -> ··C·····     0/C
+·····B··   -> ·····8··     B/8
+·······I·  -> ········     fazladan I
 ```
 
 **Eğitim kümesinde kısıt hiçbir şey kazandırmıyor, çok az kaybettiriyor**
@@ -888,15 +888,15 @@ Kırpma bazında ise fark gerçek ve ölçülü: 157 kırpmada tam dizi 0.815'te
 
 ### Kaybedilen yedi plakanın hepsi tek kareli
 
-| plaka | kare | köşe hatası | model okudu |
+| kayıp | kare | köşe hatası | okumadaki fark |
 |---|---|---|---|
-| 34KRK58 | 1 | 0.149 | 34Y3420 |
-| 52LC081 | 1 | 0.145 | 52V6677 |
-| 34GPN760 | 1 | 0.086 | 06DN760 |
-| 34RY8229 | 1 | 0.062 | 34PY8229 |
-| 34AEL236 | 1 | 0.030 | 34AEL230 |
-| 34EGN767 | 1 | 0.025 | 34EGN757 |
-| 34LTR416 | 1 | 0.021 | 34LTP416 |
+| 1 | 1 | 0.149 | 7 karakterin 5'i yanlış |
+| 2 | 1 | 0.145 | 7 karakterin 5'i yanlış |
+| 3 | 1 | 0.086 | 8 karakterin 4'ü yanlış |
+| 4 | 1 | 0.062 | tek karakter, R yerine P |
+| 5 | 1 | 0.030 | tek karakter, 6 yerine 0 |
+| 6 | 1 | 0.025 | tek karakter, 6 yerine 5 |
+| 7 | 1 | 0.021 | tek karakter, R yerine P |
 
 İkisi önemli:
 
@@ -1044,8 +1044,8 @@ farklı sayılar ve proje şimdiye kadar yalnızca ikincisini yazmıştı.
 ### Parçalanma
 
 Zamansal olarak tutarlı 84 plakanın **7'si (%8)** birden çok ize bölünmüş,
-10 fazladan iz. Bölünmeler eşzamanlı — `34AEM481` için dört iz ve hepsi 3-5.
-saniyede. Yani ByteTrack aynı araca aynı anda birden çok kimlik veriyor,
+10 fazladan iz. Bölünmeler eşzamanlı. Örneğin bir plaka için dört iz var ve hepsi
+3-5. saniyede. Yani ByteTrack aynı araca aynı anda birden çok kimlik veriyor,
 zaman içinde kaybedip yeniden bulmuyor.
 
 105 izin **30'u yalnızca tek güvenli okuma** üretiyor. Bölüm 18'de kaybedilen
@@ -1059,10 +1059,10 @@ izlerde** üreten dört kayıt çıktı:
 
 | plaka | yayılım | iz |
 |---|---|---|
-| 01CCC01 | 132 s | 6 |
-| 10CCC01 | 131 s | 6 |
-| 09CCC01 | 129 s | 4 |
-| 08CCC01 | 81 s | 3 |
+| ··CCC·· | 132 s | 6 |
+| ··CCC·· | 131 s | 6 |
+| ··CCC·· | 129 s | 4 |
+| ··CCC·· | 81 s | 3 |
 
 Bir araç dashcam önünde iki dakika kalıp sonra geri gelmez. Bunlar uydurma.
 Ve hepsinde aynı imza var — harf bloğu tek harfin tekrarı:
@@ -1690,3 +1690,77 @@ aynı belirsizliği taşıyor; 24.68x'i üç haneli kesinlikle okumak yanlış o
 Yine bir **T4 sayısı**. Planın "Jetson Orin Nano'da 30 FPS" iddiasının yerine
 geçmiyor; onun dürüst karşılığı baştan beri "bulut GPU'da ölçüldü, uç cihaz
 ölçülmedi".
+
+---
+
+## 26. Aynı ölçüm, sekiz kez: 34 plaka yerine 272
+
+Bölüm 18'in sonucu iki sayıydı. Elle işaretlenmiş köşelerle 22/34, modelin bulduğu köşelerle 18/34. İkisinin arasındaki fark McNemar ile p = 0,34 veriyordu, yani örneklem farkı çözemiyordu. 18/34'ün kendisi de %37 ile %69 arasında bir yeri gösteriyordu. Bu kadar geniş bir aralıkla ne iyileştirme ölçülür ne kötüleşme.
+
+Daha çok plaka etiketlemek bir yoldu. Ama eldeki 272 plakanın 238'i zaten hiç test edilmemişti.
+
+### Nasıl
+
+`capraz.py` plakaları sekiz parçaya bölüyor. Her turda bir parça test, bir parça seçim (epoch ve güven eğrisi), kalan altısı eğitim: 204 / 34 / 34, ilk bölmenin boyutları. Her turda tanıyıcı sentetik ağırlıktan yeniden ince ayarlanıyor, köşe modeli sıfırdan eğitiliyor. Tarif bölüm 13 ve 18'dekiyle aynı, hiçbir ayar değişmedi. Bir plakayı okuyan modeller onu ne eğitimde ne seçimde görmüş oluyor.
+
+### Sonuç
+
+| adım | doğru okunan plaka | %95 aralığı | ilk sürüm |
+|---|---|---|---|
+| sadece sentetik | 25 / 272 | %6 ile %13 | 4 / 34 |
+| + ince ayar | 151 / 272 | %50 ile %61 | 18 / 34 |
+| + kısıtlı çözümleyici | 184 / 272 | %62 ile %73 | 22 / 34 |
+| **+ köşeler modelden** | **155 / 272** | **%51 ile %63** | 18 / 34 |
+
+Çözümleyicinin katkısı 35 kazanç, 2 kayıp (p < 0,001). Köşe modelinin bedeli 41 kayıp, 12 kazanç (p < 0,001).
+
+Turdan tura tam otomatik sayı 16 ile 23 arasında oynuyor (34 üzerinden). İlk sürümün 18'i bu dağılımın içinde. Tek bölmeyle rapor edilen sayının ne kadar şansa bağlı olduğunu bu satır söylüyor.
+
+### Köşe hatası eşiği o kadar keskin değilmiş
+
+Köşe hatası plaka genişliğinin oranı olarak ortancada 0,027, kırpmaların %16,5 kadarı 0,05'i aşıyor. İlk sürümün 157 test kırpmasında bu pay %8,3'tü. Yani o küme köşe modeline kolay gelmiş, gerçek pay onun iki katı.
+
+| köşe hatası | kırpma | doğru okunan |
+|---|---|---|
+| %0 ile %3 | 447 | %76 |
+| %3 ile %5 | 230 | %57 |
+| %5 ile %10 | 81 | %23 |
+| %10 üstü | 53 | %4 |
+
+Bölüm 18 okumanın tam 0,05'te çöktüğünü yazmıştı. Orada %3'ün altındaki kırpmaların %78'i, %3 ile %5 arasındakilerin %76'sı okunuyordu, ikinci grup 66 kırpmaydı. 811 kırpmada düşüş %3'ten sonra başlıyor. %5'ten sonrası yine çöküyor. Tanıyıcı eğitildiği bozulma aralığının tamamında dayanıklı değil, yarısında dayanıklı.
+
+### Kare sayısı ve ışık
+
+| | doğru okunan plaka |
+|---|---|
+| tek karesi olan | 194 plakanın 95 tanesi (%49) |
+| iki, üç ya da dört karesi olan | 48 plakanın 33 tanesi (%69) |
+| beş ve daha çok karesi olan | 30 plakanın 27 tanesi (%90) |
+| gündüz | 189 plakanın 103 tanesi (%54) |
+| yağmur | 49 plakanın 33 tanesi (%67) |
+| gece | 34 plakanın 19 tanesi (%56) |
+
+Gündüzün yağmurdan geride kalması ışıktan gelmek zorunda değil. Gündüz plakalarının %80'i tek kareli, yağmurdakilerin %49'u.
+
+Köşe modeli yüzünden kaybedilen 41 plakanın 33 tanesi tek kareli. İlk sürümde yedi kaybın yedisi de öyleydi.
+
+### Yeniden kurarken çıkan kusur
+
+Depodaki `train_corners.py`, bölüm 18'in köşe modelini eğitmiyordu. Bölüm 21'de denenip bırakılan ortak gövdeli tasarım (köşe ve "okunur plaka var mı" aynı gövdede) betikte kalmıştı. Olduğu gibi çalıştırınca köşe hatası 0,05'i aşan kırpmaların payı 0,083 yerine 0,631 çıkıyor. Yayındaki sayı doğruydu ama depodan yeniden üretilemiyordu.
+
+Köşe modeli kendi betiğine döndü, ortak gövde kalktı. Yeni betik eldeki ağırlıkla 22/34 ve 18/34'ü birebir veriyor.
+
+### Tablolar depoda
+
+`results/capraz.csv` plaka başına tur, kayıt, kare sayısı ve dört doğru/yanlış tutuyor. `results/capraz_kirpma.csv` aynısını kırpma başına, köşe hatasıyla birlikte veriyor. İkisinde de plaka metni ve dosya adı yok, numaralar her turda karıştırılıyor. `tests/test_capraz.py` yayındaki sayıları bu tablolardan yeniden hesaplıyor.
+
+### Neyi gidermiyor
+
+- Epoch sayısı, öğrenme hızı ve oylama yöntemi ilk bölmenin seçim kümesine bakılarak konmuştu. O 34 plaka şimdi turların birinde test kümesinde.
+- Kırpmaların plakaya göre gruplanması elden veriliyor, takip hatası dahil değil.
+- Sekiz tur birbirinden bağımsız değil. İki turun eğitim kümeleri büyük ölçüde aynı plakalardan oluşuyor.
+- Küme hâlâ üç kayıttan geliyor.
+
+### Bedeli
+
+Bir tur, başka turlarla yan yana koşarken, işlemcide 6 ile 8 saat arası sürdü. Süre neredeyse tamamen köşe modelinin 300 epoch'una gidiyor. Turlar tek iş parçacığıyla yan yana koşturuldu, çünkü adım başına süre bir parçacıkta 3,6 saniye, dört parçacıkta 4,1 saniye işlemci zamanı tutuyor.
