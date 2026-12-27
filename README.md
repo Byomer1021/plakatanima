@@ -158,4 +158,4 @@ In the first three rows a person marked the four corners of each plate. There is
 
 **Speed.** 115.4 ms per frame on this laptop's CPU. On a rented T4 the GPU part takes 8.93 ms per frame, where TensorRT FP16 runs the detector 24.7 times and the recogniser 5.4 times faster than that machine's own CPU, and all 157 crops still decode to the same plates. Nothing was measured on an edge device, because there was none.
 
-**Real plates are not in this repository.** A plate is personal data in Türkiye, and the file names hold the video and the second. What is here is the code, the generator, and result tables without any plate text, from which `pytest` recomputes every number above.
+**The images are not in this repository.** A plate is personal data in Türkiye, and the file names hold the video and the second. What is here is the code, the generator, and result tables without any plate text, from which `pytest` recomputes every number above.
