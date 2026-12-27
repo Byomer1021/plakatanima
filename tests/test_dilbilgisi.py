@@ -27,6 +27,7 @@ import random
 import re
 import subprocess
 import sys
+import unittest
 from collections import Counter
 from pathlib import Path
 
@@ -98,8 +99,8 @@ def test_cpp_dilbilgisi_ayni_seyi_soyluyor():
     """
     exe = ROOT / "cpp" / "decode.exe"
     if not exe.is_file():
-        print("  (decode.exe yok, C++ dilbilgisi sinanmadi)")
-        return
+        # Sessizce donmek "gecti" diye sayilir, hicbir sey sinanmamis olur.
+        raise unittest.SkipTest("cpp/decode.exe derlenmemis")
 
     import struct
     import tempfile
@@ -152,15 +153,18 @@ def test_cpp_dilbilgisi_ayni_seyi_soyluyor():
 
 def main() -> int:
     testler = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
-    hata = 0
+    hata = atlanan = 0
     for t in testler:
         try:
             t()
             print(f"  gecti  {t.__name__}")
+        except unittest.SkipTest as e:
+            atlanan += 1
+            print(f"  ATLANDI {t.__name__}: {e}")
         except AssertionError as e:
             hata += 1
             print(f"  KALDI  {t.__name__}: {e}")
-    print(f"\n{len(testler) - hata}/{len(testler)} gecti")
+    print(f"\n{len(testler) - hata - atlanan}/{len(testler)} gecti")
     return 1 if hata else 0
 
 

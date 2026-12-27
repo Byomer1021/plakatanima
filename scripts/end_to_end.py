@@ -116,8 +116,8 @@ def cozumle(matrisler, exe: Path, gecici: Path):
     return out
 
 
-def guvenle(cozumler, egri: Path):
-    w = json.loads(egri.read_text(encoding="utf-8"))["agirliklar"]
+def guvenle(cozumler, w: dict):
+    """w: calibrate.py'nin uydurdugu egri (sabit, marj, lp)."""
     out = []
     for plaka, marj, lp in cozumler:
         z = w["sabit"] + w["marj"] * marj + w["lp"] * lp
@@ -185,6 +185,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"taniyici    : {args.taniyici.parent.name}/{args.taniyici.name}, "
           f"epoch {td.get('epoch','?')}\n")
 
+    egri = json.loads(args.egri.read_text(encoding="utf-8"))["agirliklar"]
     veri = kose_tahmin(km, rapor, cihaz)
     hedefler = [metin for _, _, _, metin in veri]
 
@@ -194,7 +195,7 @@ def main(argv: list[str] | None = None) -> int:
         kirpmalar = [kirp(im, secici(tahmin, elle))
                      for im, tahmin, elle, _ in veri]
         m = taniyici_matrisleri(tm, kirpmalar, cihaz)
-        sonuc[ad] = olc(guvenle(cozumle(m, args.exe, args.gecici), args.egri),
+        sonuc[ad] = olc(guvenle(cozumle(m, args.exe, args.gecici), egri),
                         hedefler)
 
     # Kose hatasinin kendisi
@@ -230,7 +231,7 @@ def main(argv: list[str] | None = None) -> int:
     kenar = [0, 0.03, 0.05, 0.10, 9]
     tah = guvenle(cozumle(taniyici_matrisleri(
         tm, [kirp(im, t) for im, t, _, _ in veri], cihaz), args.exe,
-        args.gecici), args.egri)
+        args.gecici), egri)
     for i in range(len(kenar) - 1):
         m = (hata >= kenar[i]) & (hata < kenar[i + 1])
         if m.sum() == 0:

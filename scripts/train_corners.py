@@ -22,13 +22,20 @@ Bolme
 Plakaya gore ve TANIYICIYLA AYNI tohumla: rapor kumesindeki plakalar
 birebir ayni olsun ki uctan uca sayi karsilastirilabilsin.
 
+Yalnizca okunur plakali kirpmalar
+----------------------------------
+Modelin bir de "bu kirpmada okunur plaka var mi" basligi var, ama burada
+egitilmiyor. Ikisini birlikte egitmek denendi ve iki isi de bozdu: esigi asan
+kose orani 0.083'ten 0.631'e cikti (gunluk, bolum 21). Varlik basligini
+train_presence.py bu govdeyi dondurup ayrica egitiyor.
+
 Cihaz
 -----
 Varsayilan cpu. Bu makinedeki GTX 1080 agir yuk altinda dort kez dustu.
+300 epoch CPU'da 44 dakika.
 
 Kullanim:
     python scripts/train_corners.py
-    python scripts/train_corners.py --epoch 120
 """
 
 from __future__ import annotations
@@ -280,145 +287,47 @@ def degerlendir(model, kayitlar, cihaz):
             "n": len(oranlar)}
 
 
-def varlik_olc(model, pozitif, negatif, cihaz):
-    """Varlik basligi okunur plakayi okunmayandan ayirabiliyor mu.
+def egit(egitim, secim, cihaz, epoch=300, yigin=32, lr=2e-3, seed=0):
+    """Kose modelini egitir: (secim kumesinde en iyi durum, son durum, gecmis)."""
+    import copy
 
-    AUC: rastgele bir pozitif, rastgele bir negatiften yuksek puan alir mi.
-    0.5 bilgi yok demek.
-    """
-    import torch
-    model.eval()
-    puan, etiket = [], []
-    with torch.no_grad():
-        for kume, y in ((pozitif, 1.0), (negatif, 0.0)):
-            for i in range(0, len(kume), 32):
-                X = []
-                for kayit in kume[i:i + 32]:
-                    yol = kayit[0] if isinstance(kayit, tuple) else kayit
-                    im = cv2.imread(str(yol))
-                    if im is None:
-                        continue
-                    X.append(girdiye(cv2.resize(im, (GENISLIK, YUKSEKLIK),
-                                                interpolation=cv2.INTER_AREA)))
-                if not X:
-                    continue
-                _, logit = model(torch.from_numpy(np.stack(X)).to(cihaz))
-                puan.extend(logit.cpu().numpy().tolist())
-                etiket.extend([y] * len(X))
-    puan, etiket = np.array(puan), np.array(etiket)
-    n1 = etiket.sum()
-    n0 = len(etiket) - n1
-    if n1 == 0 or n0 == 0:
-        return {"auc": float("nan"), "n": len(etiket)}
-    sira = np.argsort(np.argsort(puan)) + 1
-    auc = float((sira[etiket == 1].sum() - n1 * (n1 + 1) / 2) / (n1 * n0))
-    # Pozitiflerin %95'ini tutan esikte kac negatif geciyor
-    esik = np.quantile(puan[etiket == 1], 0.05)
-    return {"auc": auc, "n": len(etiket),
-            "negatif_sizinti": float((puan[etiket == 0] >= esik).mean()),
-            "esik": float(esik)}
-
-
-def main(argv: list[str] | None = None) -> int:
     import torch
     import torch.nn as nn
 
-    ap = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--crops", type=Path, default=ROOT / "data" / "crops")
-    ap.add_argument("--etiket", type=Path, default=ROOT / "data" / "labels.jsonl")
-    ap.add_argument("--epoch", type=int, default=120)
-    ap.add_argument("--yigin", type=int, default=32)
-    ap.add_argument("--lr", type=float, default=2e-3)
-    ap.add_argument("--cihaz", default="cpu")
-    ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--out", type=Path, default=ROOT / "runs" / "kose")
-    args = ap.parse_args(argv)
-
-    rng = random.Random(args.seed)
-    torch.manual_seed(args.seed)
-    cihaz = torch.device(args.cihaz)
-    args.out.mkdir(parents=True, exist_ok=True)
-
-    kayitlar = kayitlari_oku(args.crops, args.etiket)
-    egitim, dogrulama = plakaya_gore_bol(kayitlar)
-    secim, rapor = ikiye_bol(dogrulama)
-    print(f"egitim {len(egitim):>4} kirpma / {len({k[2] for k in egitim}):>3} plaka")
-    print(f"secim  {len(secim):>4} kirpma / {len({k[2] for k in secim}):>3} plaka")
-    print(f"rapor  {len(rapor):>4} kirpma / {len({k[2] for k in rapor}):>3} plaka"
-          f"   (taniyicinin rapor kumesiyle ayni plakalar)")
-
-    negatifler = negatifleri_oku(args.crops, args.etiket)
-    n_egitim, n_dogrulama = negatif_bol(negatifler)
-    n_secim, n_rapor = n_dogrulama[::2], n_dogrulama[1::2]
-    print(f"\nnegatif (plakasiz + okunmaz): {len(negatifler)} kirpma")
-    print(f"  egitim {len(n_egitim)}, secim {len(n_secim)}, "
-          f"rapor {len(n_rapor)}   (kare bloguna gore bolundu)\n")
+    rng = random.Random(seed)
+    torch.manual_seed(seed)
 
     # Onbellek: goruntuler bellege sigar, her epoch diskten okumak bosuna.
-    # Negatiflerde kose hedefi YOK; None ile isaretleniyor ve kose kaybi
-    # onlarda hesaplanmiyor.
     onbellek = []
-    for yol, kose, metin in egitim:
+    for yol, kose, _ in egitim:
         im, k, _ = hazirla(yol, kose)
         if im is not None:
             onbellek.append((im, k))
-    n_onbellek = []
-    for yol in n_egitim:
-        im = cv2.imread(str(yol))
-        if im is not None:
-            n_onbellek.append(cv2.resize(im, (GENISLIK, YUKSEKLIK),
-                                         interpolation=cv2.INTER_AREA))
-    print(f"{len(onbellek)} pozitif + {len(n_onbellek)} negatif "
-          f"goruntu bellege alindi\n")
+    print(f"{len(onbellek)} egitim goruntusu bellege alindi")
 
-    model = model_kur().to(cihaz)
-    n_par = sum(p.numel() for p in model.parameters())
-    print(f"model {n_par/1e6:.2f}M parametre\n")
-    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
+    model = model_kur().to(cihaz, memory_format=torch.channels_last)
+    print(f"model {sum(p.numel() for p in model.parameters())/1e6:.2f}M parametre\n")
+    opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
     plan = torch.optim.lr_scheduler.CosineAnnealingLR(
-        opt, T_max=args.epoch * max(1, len(onbellek) // args.yigin))
+        opt, T_max=epoch * max(1, len(onbellek) // yigin))
 
-    en_iyi = (float("inf"), float("inf"))
+    en_iyi, en_iyi_durum, durum = (float("inf"), float("inf")), None, None
     gecmis = []
     basladi = time.perf_counter()
-    for epoch in range(1, args.epoch + 1):
+    for e in range(1, epoch + 1):
         model.train()
-        # Pozitif ve negatifler birlikte karistiriliyor. Negatif sayisi
-        # pozitifin iki kati; oranin kendisi VERININ orani ve degistirilmiyor:
-        # hasat edilen kirpmalarin %38'inde okunur plaka var, model o
-        # dagilimda calisacak.
-        sira = ([("p", j) for j in range(len(onbellek))]
-                + [("n", j) for j in range(len(n_onbellek))])
+        sira = list(range(len(onbellek)))
         rng.shuffle(sira)
         toplam = adim = 0
-        for i in range(0, len(sira) - 1, args.yigin):
-            X, Y, M, E = [], [], [], []
-            for tur, j in sira[i:i + args.yigin]:
-                if tur == "p":
-                    im, k = artir(onbellek[j][0], onbellek[j][1], rng)
-                    Y.append(k / [GENISLIK, YUKSEKLIK])
-                    M.append(1.0)
-                    E.append(1.0)
-                else:
-                    im, _ = artir(n_onbellek[j],
-                                  np.zeros((4, 2), np.float32), rng)
-                    Y.append(np.zeros((4, 2), np.float32))
-                    M.append(0.0)      # kose kaybi maskeleniyor
-                    E.append(0.0)
+        for i in range(0, len(sira) - 1, yigin):
+            X, Y = [], []
+            for j in sira[i:i + yigin]:
+                im, k = artir(onbellek[j][0], onbellek[j][1], rng)
                 X.append(girdiye(im))
+                Y.append(k / [GENISLIK, YUKSEKLIK])
             x = torch.from_numpy(np.stack(X)).to(cihaz)
             y = torch.from_numpy(np.stack(Y).astype(np.float32)).to(cihaz)
-            m = torch.tensor(M, dtype=torch.float32, device=cihaz)
-            e = torch.tensor(E, dtype=torch.float32, device=cihaz)
-
-            kose_t, logit = model(x)
-            # Kose kaybi YALNIZCA pozitiflerde: negatifin kose hedefi yok.
-            kose_kayip = ((kose_t - y).abs().mean(dim=(1, 2)) * m).sum() \
-                / m.sum().clamp(min=1)
-            varlik_kayip = nn.functional.binary_cross_entropy_with_logits(
-                logit, e)
-            kayip = kose_kayip + varlik_kayip
+            kayip = nn.functional.l1_loss(model(x)[0], y)
             opt.zero_grad(set_to_none=True)
             kayip.backward()
             nn.utils.clip_grad_norm_(model.parameters(), 5.0)
@@ -427,20 +336,16 @@ def main(argv: list[str] | None = None) -> int:
             toplam += kayip.item()
             adim += 1
 
-        if epoch % 5 == 0 or epoch == args.epoch:
+        if e % 5 == 0 or e == epoch:
             o = degerlendir(model, secim, cihaz)
-            v = varlik_olc(model, secim, n_secim, cihaz)
-            o = {**o, **{f"varlik_{k}": val for k, val in v.items()}}
-            gecmis.append({"epoch": epoch, "kayip": toplam / max(1, adim), **o})
-            print(f"epoch {epoch:>4}  kayip {toplam/max(1,adim):>7.4f}  "
+            gecmis.append({"epoch": e, "kayip": toplam / max(1, adim), **o})
+            print(f"epoch {e:>4}  kayip {toplam/max(1,adim):>7.4f}  "
                   f"ortanca {o['oran_ortanca']:>6.3f}  "
-                  f">%5 {o['kotu_005']:>5.3f}  "
-                  f"varlik AUC {v['auc']:>5.3f}  "
-                  f"sizinti {v['negatif_sizinti']:>5.3f}  "
+                  f"ortalama {o['oran']:>6.3f}  "
+                  f">%5 olan {o['kotu_005']:>5.3f}  "
                   f"{(time.perf_counter()-basladi)/60:>5.1f} dk", flush=True)
-            durum = {"model": model.state_dict(), "girdi": [YUKSEKLIK, GENISLIK],
-                     "epoch": epoch, **o}
-            torch.save(durum, args.out / "son.pt")
+            durum = {"model": copy.deepcopy(model.state_dict()),
+                     "girdi": [YUKSEKLIK, GENISLIK], "epoch": e, **o}
             # Secim olcutu ORTALAMA DEGIL. Ortalama birkac felaket vakadan
             # sisiyor ve epoch'lar arasinda ziplayarak yanlis agirligi
             # seciyor: ilk kosuda ortalamaya gore epoch 50 secildi, oysa
@@ -454,16 +359,46 @@ def main(argv: list[str] | None = None) -> int:
             # orani. Esitlikte ortanca ayiriyor.
             aday = (o["kotu_005"], o["oran_ortanca"])
             if aday < en_iyi:
-                en_iyi = aday
-                torch.save(durum, args.out / "best.pt")
+                en_iyi, en_iyi_durum = aday, durum
+    return en_iyi_durum, durum, gecmis
 
+
+def main(argv: list[str] | None = None) -> int:
+    import torch
+
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--crops", type=Path, default=ROOT / "data" / "crops")
+    ap.add_argument("--etiket", type=Path, default=ROOT / "data" / "labels.jsonl")
+    ap.add_argument("--epoch", type=int, default=300)
+    ap.add_argument("--yigin", type=int, default=32)
+    ap.add_argument("--lr", type=float, default=2e-3)
+    ap.add_argument("--cihaz", default="cpu")
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--out", type=Path, default=ROOT / "runs" / "kose")
+    args = ap.parse_args(argv)
+
+    cihaz = torch.device(args.cihaz)
+    args.out.mkdir(parents=True, exist_ok=True)
+
+    kayitlar = kayitlari_oku(args.crops, args.etiket)
+    egitim, dogrulama = plakaya_gore_bol(kayitlar)
+    secim, rapor = ikiye_bol(dogrulama)
+    print(f"egitim {len(egitim):>4} kirpma / {len({k[2] for k in egitim}):>3} plaka")
+    print(f"secim  {len(secim):>4} kirpma / {len({k[2] for k in secim}):>3} plaka")
+    print(f"rapor  {len(rapor):>4} kirpma / {len({k[2] for k in rapor}):>3} plaka"
+          f"   (taniyicinin rapor kumesiyle ayni plakalar)\n")
+
+    en_iyi, son, gecmis = egit(egitim, secim, cihaz, args.epoch, args.yigin,
+                               args.lr, args.seed)
+    torch.save(en_iyi, args.out / "best.pt")
+    torch.save(son, args.out / "son.pt")
     (args.out / "gecmis.json").write_text(
         json.dumps(gecmis, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    model.load_state_dict(torch.load(args.out / "best.pt", map_location=cihaz,
-                                     weights_only=False)["model"])
+    model = model_kur().to(cihaz)
+    model.load_state_dict(en_iyi["model"])
     r = degerlendir(model, rapor, cihaz)
-    rv = varlik_olc(model, rapor, n_rapor, cihaz)
     print("\n" + "=" * 66)
     print(f"RAPOR KUMESI - hicbir karara girmedi ({r['n']} kirpma)")
     print("=" * 66)
@@ -476,12 +411,6 @@ def main(argv: list[str] | None = None) -> int:
     print(f"\n  Karsilastirma: uretec taniyiciyi KOSE_HATASI = 0.05 ile")
     print(f"  egitti. Bu esigin altindaki hata taniyicinin gordugu")
     print(f"  bozulma araliginda kaliyor; ustundeki gormedigi bolge.")
-    print(f"\n  VARLIK BASLIGI (okunur plaka var mi)")
-    print(f"    AUC                    {rv['auc']:.3f}   "
-          f"[0.5 = bilgi yok]")
-    print(f"    pozitiflerin %95'ini tutan esikte gecen negatif: "
-          f"{rv['negatif_sizinti']:.3f}")
-    print(f"    ({rv['n']} kirpma: {len(rapor)} pozitif, {len(n_rapor)} negatif)")
     print(f"\n  Asil sayi bu degil: python scripts/end_to_end.py")
     print(f"\nagirlik -> {args.out / 'best.pt'}")
     return 0

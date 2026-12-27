@@ -138,9 +138,85 @@ def degerlendir(model, kayitlar, cihaz, yigin=64) -> dict:
     }
 
 
-def main(argv: list[str] | None = None) -> int:
+def egit(model, egitim, secim, sentetik, cihaz, epoch=60, yigin=64, lr=3e-5,
+         sentetik_orani=1.0, seed=0):
+    """Ince ayar: (secim kumesinde en iyi durum, son durum, gecmis)."""
+    import copy
+
     import torch
     import torch.nn as nn
+
+    rng = random.Random(seed)
+    torch.manual_seed(seed)
+    sx, sy = sentetik
+    par = [p for p in model.parameters() if p.requires_grad]
+    opt = torch.optim.AdamW(par, lr=lr, weight_decay=1e-4)
+    ctc = nn.CTCLoss(blank=0, zero_infinity=True)
+
+    n_sentetik = int(len(egitim) * sentetik_orani)
+    en_iyi, en_iyi_durum, durum = (-1.0, 1e9), None, None
+    gecmis = []
+    basladi = time.perf_counter()
+
+    for e in range(1, epoch + 1):
+        model.train()
+        # Her epoch: gercek egitim kirpmalarinin TAMAMI (artirilmis) +
+        # sentetikten taze bir orneklem. Sentetigi tutmanin sebebi
+        # felaket unutma: yalnizca 566 gercekle egitmek modelin sentetikte
+        # ogrendigi genel karakter bilgisini silebilir.
+        parti = [(artir(k[0], rng), k[1]) for k in egitim]
+        for i in rng.sample(range(len(sx)), min(n_sentetik, len(sx))):
+            parti.append((sx[i], sy[i]))
+        rng.shuffle(parti)
+
+        toplam = adim = 0
+        for i in range(0, len(parti) - 1, yigin):
+            obek = parti[i:i + yigin]
+            X, hedef, uzunluk = [], [], []
+            for im, metin in obek:
+                kod = kodla(metin)
+                if not kod:
+                    continue
+                X.append(diziden(im))
+                hedef.extend(kod)
+                uzunluk.append(len(kod))
+            if len(X) < 2:
+                continue
+            x = torch.from_numpy(np.stack(X)).to(cihaz)
+            logits = model(x)
+            logp = logits.log_softmax(2)
+            kayip = ctc(logp,
+                        torch.tensor(hedef, dtype=torch.long, device=cihaz),
+                        torch.full((len(X),), logits.shape[0],
+                                   dtype=torch.long, device=cihaz),
+                        torch.tensor(uzunluk, dtype=torch.long, device=cihaz))
+            opt.zero_grad(set_to_none=True)
+            kayip.backward()
+            nn.utils.clip_grad_norm_(par, 5.0)
+            opt.step()
+            toplam += kayip.detach().item()
+            adim += 1
+
+        o = degerlendir(model, secim, cihaz)
+        gecmis.append({"epoch": e, "kayip": toplam / max(1, adim), **o})
+        print(f"epoch {e:>3}  kayip {toplam/max(1,adim):>6.3f}  "
+              f"tam dizi {o['tam_dizi']:>6.3f}  "
+              f"plaka cogunluk {o['plaka_cogunluk']:>6.3f}  "
+              f"duzenleme {o['duzenleme']:>5.2f}  "
+              f"{(time.perf_counter()-basladi)/60:>5.1f} dk", flush=True)
+
+        durum = {"model": copy.deepcopy(model.state_dict()), "alfabe": ALFABE,
+                 "girdi": [YUKSEKLIK, GENISLIK], "epoch": e, **o}
+        # Secim: once tam dizi, esitlikte duzenleme mesafesi. Ucuncu kosuda
+        # tek olcute bakmak yanlis epoch'u secmisti; ikisi birlikte.
+        aday = (o["tam_dizi"], -o["duzenleme"])
+        if aday > (en_iyi[0], -en_iyi[1]):
+            en_iyi, en_iyi_durum = (o["tam_dizi"], o["duzenleme"]), durum
+    return en_iyi_durum, durum, gecmis
+
+
+def main(argv: list[str] | None = None) -> int:
+    import torch
 
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -162,8 +238,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=ROOT / "runs" / "ince")
     args = parser.parse_args(argv)
 
-    rng = random.Random(args.seed)
-    torch.manual_seed(args.seed)
     cihaz = torch.device(args.cihaz)
     args.out.mkdir(parents=True, exist_ok=True)
 
@@ -203,79 +277,15 @@ def main(argv: list[str] | None = None) -> int:
           f"plaka cogunluk {ilk['plaka_cogunluk']:.3f}   "
           f"duzenleme {ilk['duzenleme']:.2f}\n")
 
-    par = [p for p in model.parameters() if p.requires_grad]
-    opt = torch.optim.AdamW(par, lr=args.lr, weight_decay=1e-4)
-    ctc = nn.CTCLoss(blank=0, zero_infinity=True)
-
-    n_sentetik = int(len(g_egitim) * args.sentetik_orani)
-    en_iyi = (-1.0, 1e9)
-    gecmis = []
-    basladi = time.perf_counter()
-
-    for epoch in range(1, args.epoch + 1):
-        model.train()
-        # Her epoch: gercek egitim kirpmalarinin TAMAMI (artirilmis) +
-        # sentetikten taze bir orneklem. Sentetigi tutmanin sebebi
-        # felaket unutma: yalnizca 566 gercekle egitmek modelin sentetikte
-        # ogrendigi genel karakter bilgisini silebilir.
-        parti = [(artir(k[0], rng), k[1]) for k in g_egitim]
-        for i in rng.sample(range(len(sx)), min(n_sentetik, len(sx))):
-            parti.append((sx[i], sy[i]))
-        rng.shuffle(parti)
-
-        toplam = adim = 0
-        for i in range(0, len(parti) - 1, args.yigin):
-            obek = parti[i:i + args.yigin]
-            X, hedef, uzunluk = [], [], []
-            for im, metin in obek:
-                kod = kodla(metin)
-                if not kod:
-                    continue
-                X.append(diziden(im))
-                hedef.extend(kod)
-                uzunluk.append(len(kod))
-            if len(X) < 2:
-                continue
-            x = torch.from_numpy(np.stack(X)).to(cihaz)
-            logits = model(x)
-            logp = logits.log_softmax(2)
-            kayip = ctc(logp,
-                        torch.tensor(hedef, dtype=torch.long, device=cihaz),
-                        torch.full((len(X),), logits.shape[0],
-                                   dtype=torch.long, device=cihaz),
-                        torch.tensor(uzunluk, dtype=torch.long, device=cihaz))
-            opt.zero_grad(set_to_none=True)
-            kayip.backward()
-            nn.utils.clip_grad_norm_(par, 5.0)
-            opt.step()
-            toplam += kayip.detach().item()
-            adim += 1
-
-        o = degerlendir(model, secim, cihaz)
-        gecmis.append({"epoch": epoch, "kayip": toplam / max(1, adim), **o})
-        print(f"epoch {epoch:>3}  kayip {toplam/max(1,adim):>6.3f}  "
-              f"tam dizi {o['tam_dizi']:>6.3f}  "
-              f"plaka cogunluk {o['plaka_cogunluk']:>6.3f}  "
-              f"duzenleme {o['duzenleme']:>5.2f}  "
-              f"{(time.perf_counter()-basladi)/60:>5.1f} dk", flush=True)
-
-        kayit = {"model": model.state_dict(), "alfabe": ALFABE,
-                 "girdi": [YUKSEKLIK, GENISLIK], "epoch": epoch, **o}
-        torch.save(kayit, args.out / "son.pt")
-        # Secim: once tam dizi, esitlikte duzenleme mesafesi. Ucuncu kosuda
-        # tek olcute bakmak yanlis epoch'u secmisti; ikisi birlikte.
-        aday = (o["tam_dizi"], -o["duzenleme"])
-        if aday > (en_iyi[0], -en_iyi[1]):
-            en_iyi = (o["tam_dizi"], o["duzenleme"])
-            torch.save(kayit, args.out / "best.pt")
-
+    en_iyi, son, gecmis = egit(model, g_egitim, secim, (sx, sy), cihaz, args.epoch,
+                               args.yigin, args.lr, args.sentetik_orani, args.seed)
+    torch.save(en_iyi, args.out / "best.pt")
+    torch.save(son, args.out / "son.pt")
     (args.out / "gecmis.json").write_text(
         json.dumps(gecmis, indent=2, ensure_ascii=False), encoding="utf-8")
 
     # --- Rapor: secilen agirlik, hic bakilmamis kumede ---------------------
-    model.load_state_dict(torch.load(args.out / "best.pt",
-                                     map_location=cihaz,
-                                     weights_only=False)["model"])
+    model.load_state_dict(en_iyi["model"])
     r = degerlendir(model, rapor, cihaz)
     model.load_state_dict(baslangic_durumu)
     r_ilk = degerlendir(model, rapor, cihaz)

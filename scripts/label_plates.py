@@ -26,7 +26,7 @@ kararindaki tutarsizlik da olcume karismiyor.
 
 Cikti: data/labels.jsonl - satir basina bir kirpma.
 
-    {"dosya": "maltepe_00004_2.jpg", "kose": [[x,y],...], "metin": "34AEM481",
+    {"dosya": "maltepe_00004_2.jpg", "kose": [[x,y],...], "metin": "34ABC123",
      "keskinlik": 118.4, "durum": "ok"}
 
 `durum` alani su degerleri alabilir:

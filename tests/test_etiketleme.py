@@ -124,14 +124,14 @@ def main() -> int:
 
         # 9) Kaydetme: metin, kose ve keskinlik diske yazilmali.
         t.metin_kipi = True
-        t.metin = "34AEM481"
+        t.metin = "34ABC123"
         t.tus(ENTER)
         satirlar = [json.loads(s) for s in out.read_text(encoding="utf-8").splitlines() if s.strip()]
         if len(satirlar) != 1:
             hatalar.append(f"bir kayit bekleniyordu, {len(satirlar)} yazildi")
         else:
             k = satirlar[0]
-            if k["metin"] != "34AEM481":
+            if k["metin"] != "34ABC123":
                 hatalar.append(f"metin yanlis kaydedildi: {k['metin']!r}")
             if len(k["kose"]) != 4:
                 hatalar.append("koseler kaydedilmedi")
@@ -196,6 +196,10 @@ def main() -> int:
         return 1
     print("hepsi gecti - kipler ayri, metin kipinde komut tusu yok, kayit tutarli")
     return 0
+
+
+def test_kipler_ayri():
+    assert main() == 0
 
 
 if __name__ == "__main__":
