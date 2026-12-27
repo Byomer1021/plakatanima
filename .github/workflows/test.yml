@@ -1,0 +1,24 @@
+# Sentetik üreteç, C++ çözümleyici ve yayındaki sayılar her değişiklikte sınanır.
+# Görüntü ve model ağırlığı gerekmez, o yüzden torch da kurulmaz.
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install numpy opencv-python-headless pillow pytest
+      - run: g++ -O2 -std=c++17 -o cpp/decode.exe cpp/decode.cpp
+      - run: pytest

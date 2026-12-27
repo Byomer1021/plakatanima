@@ -1,254 +1,161 @@
 # plakatanima
 
-**Türk plakası tanıma — sentetik veri üretimi, CTC ile dizi tanıma, kısıtlı
-çözümleme ve uçtan uca ölçülmüş bir boru hattı.**
+**Araç kamerası görüntüsünden Türk plakası okuyan bir hat.** Tanıyıcı önce üretecin çizdiği sentetik plakalarla, sonra elle etiketlenmiş gerçek plakalarla eğitiliyor. C++ ile yazılmış bir çözümleyici plaka biçimine uymayan okumaları eliyor, birkaç karenin okuması oylanıyor.
 
-*Turkish licence plate recognition: a synthetic data pipeline, a CTC sequence
-recogniser, a constrained decoder in C++, and a pipeline measured end to end.
-English summary below.*
-
----
+*Turkish licence plate recognition, measured end to end on 272 real plates. [English summary](#english) below.*
 
 ## Sonuç
 
-Hiçbir karara girmemiş **34 plakalık** test kümesinde (157 kırpma), plaka
-bazında güven ağırlıklı oylamayla:
+272 plakanın **155 tanesi (%57)** hiç yardım almadan doğru okunuyor. Her plakayı, onu eğitimde hiç görmemiş modeller okudu.
 
-| kurulum | doğru okunan plaka |
-|---|---|
-| elle işaretlenmiş köşelerle | **22/34** (%64.7) |
-| **köşeleri model bulunca (tam otomatik)** | **18/34** (%52.9) |
+| adım | doğru okunan plaka | %95 aralığı |
+|---|---|---|
+| sadece sentetik plakalarla eğitim | 25 / 272 | %6 ile %13 |
+| + gerçek plakalarla ince ayar | 151 / 272 | %50 ile %61 |
+| + plaka biçimini bilen çözümleyici (C++) | 184 / 272 | %62 ile %73 |
+| **+ köşeleri insan yerine model buluyor** | **155 / 272** | **%51 ile %63** |
 
-**İkinci satır sistemin gerçek sayısı.** Birincisi tanıyıcının kendi
-başarısını gösteriyor ama insanın işaretlediği dört köşeyi varsayıyor;
-dağıtımda o köşeleri bir model buluyor ve hatası her şeyin üstüne biniyor.
+İlk üç satırda plakanın dört köşesini bir insan işaretledi. Yolda o insan yok. Sistemin sayısı son satır, üstündekiler tanıyıcının kendi başına ne yapabildiğini gösteriyor.
 
-Aradaki dört plakalık fark bile kesin değil: ayrık on plakanın yedisi kayıp
-üçü kazanç, McNemar ile p ≈ 0.34. Yani bu örneklem farkı çözemiyor
-([bölüm 18](docs/veri-olcumleri.md)).
+### Nerede kaybediyor
 
-Oraya nasıl gelindiği:
+**Okuma.** Köşeler elle işaretlendiğinde bile 88 plaka yanlış okunuyor. En büyük kayıp burada.
 
-| aşama | plaka |
-|---|---|
-| yalnızca sentetikle eğitim | 4/34 |
-| + gerçek veriyle ince ayar | 18/34 |
-| + C++ kısıtlı çözümleyici | 22/34 |
-| + köşeleri modelin bulması | 18/34 |
+**Köşeler.** Köşeleri model bulunca bunun üstüne 41 plaka kaybediliyor, 12 plaka kazanılıyor (McNemar p < 0,001). Köşeler kaydıkça okuma düşüyor, kayma plaka genişliğinin %5'ini geçince çöküyor:
 
-**Yol düz gelmedi.** İlk eğitim sıfır verdi, ikincisi 0.42'de takıldı, üreteç
-gerçek plakaların %54'ünü hiç üretmiyordu, ve boru hattı bir ara okunacak
-hiçbir şey olmayan kırpmalarda tam güvenle plaka uyduruyordu. Hepsi ölçülüp
-düzeltildi — 25 bölümlük [ölçüm günlüğü](docs/veri-olcumleri.md).
+| köşe hatası (plaka genişliğine oranı) | kırpma | doğru okunan |
+|---|---|---|
+| %0 ile %3 | 447 | %76 |
+| %3 ile %5 | 230 | %57 |
+| %5 ile %10 | 81 | %23 |
+| %10 üstü | 53 | %4 |
 
-### Hız
+**Tek kare.** Beş ve daha çok karesi olan 30 plakanın 27 tanesi (%90) okunuyor, tek karesi olan 194 plakanın 95 tanesi (%49). Kaybedilen 41 plakanın 33 tanesinin tek karesi vardı, yani oylamanın düzeltebileceği bir şey yoktu.
+
+**Işık.** Gündüz 189 plakanın 103 tanesi (%54), yağmurda 49 plakanın 33 tanesi (%67), gece 34 plakanın 19 tanesi (%56). Gündüzün geride kalması ışıktan gelmek zorunda değil. Gündüz plakalarının %80'i tek kareli, yağmurdakilerin %49'u.
+
+## Sürüm 2'de ne değişti
+
+**Sayı artık 272 plakadan geliyor.** İlk sürüm 34 plakada ölçmüş ve 18 tanesini okumuştu. O sayının %95 aralığı %37 ile %69 arasıydı. Köşe modelinin bedeli de 22'ye 18 görünüyordu ama McNemar p = 0,34 veriyordu, yani fark şanstan ayrılamıyordu. Şimdi aynı tarif sekiz kez baştan koşuluyor ve her seferinde başka 34 plaka teste ayrılıyor. Oran aşağı yukarı yerinde kaldı (%53 yerine %57), aralık %51 ile %63 arasına indi. Köşe modelinin bedeli de gerçekmiş: 272 plakada 184 ile 155, p < 0,001.
+
+**Köşe modelinin betiği yanlış modeli eğitiyordu.** Depodaki `train_corners.py`, denenip bırakılmış olan ortak gövdeli modeli kuruyordu. Onu çalıştıran biri, köşe hatası %5'i aşan kırpmaların payı %8 yerine %63 olan bir model elde ederdi. Betik düzeltildi ve ilk sürümün 22/34 ile 18/34'ünü yeniden üretiyor.
+
+**Sayılar sınanıyor.** Kırpma ve plaka başına doğru/yanlış tablosu artık depoda (`results/`), içinde plaka metni yok. Yukarıdaki sayıların hepsi oradan yeniden hesaplanıyor ve her değişiklikte test ediliyor.
+
+Ayrıntısı [ölçüm günlüğünün 26. bölümünde](docs/veri-olcumleri.md).
+
+## Bu sayı neyi kapsamıyor
+
+- **Ayarlar baştan seçilmedi.** Epoch sayısı, öğrenme hızı ve oylama yöntemi ilk sürümde 34 plakalık bir seçim kümesine bakılarak konmuştu. O plakalar şimdi sekiz turun birinde test kümesinde.
+- **Hangi kırpmaların aynı plaka olduğu elden veriliyor.** Takip hatası bu ölçünün dışında.
+- **Kümede yalnızca bir insanın okuyabildiği plakalar var.** Gözden geçirilen 2.119 araç kırpmasının %38'i öyleydi. Kalanında ya plaka görünmüyordu (706) ya da okunmuyordu (602).
+- **Yalnızca üç kayıt var:** gündüz, yağmur, gece. Başka bir kamera başka bir sayı verir.
+
+## Hız
 
 | | |
 |---|---|
-| yerel CPU, kare başına | 115.4 ms → **8.7 FPS** |
-| T4'te GPU'ya düşen iş, kare başına | **8.93 ms** |
-| TensorRT FP16 hızlanması | YOLO **24.7x**, tanıma **5.4x** |
+| bu makinenin işlemcisinde, kare başına | 115,4 ms (8,7 FPS) |
+| kiralık T4'te, GPU'ya düşen iş | kare başına 8,93 ms |
+| TensorRT FP16 ile hızlanma | araç bulucu 24,7 kat, tanıyıcı 5,4 kat |
 
-FP16 doğruluğu bozmuyor: 157/157 plaka aynı, YOLO kutuları ortalama 0.022
-piksel oynuyor. Kayıt 60 fps; sistem o hızda gerçek zamanlı **değil**, ama
-bir araç kadrajda saniyelerce kalıyor ve oylama birkaç kare istiyor
-([bölüm 19, 24, 25](docs/veri-olcumleri.md)).
+FP16 cevapları değiştirmiyor. 157 kırpmanın hepsi aynı plakaya çözülüyor, araç kutuları ortalama 0,022 piksel oynuyor. Kayıt saniyede 60 kare ve hat o hıza yetişmiyor. Bir araç kadrajda saniyelerce kaldığı ve oylama birkaç kare istediği için yetişmesi de gerekmiyor.
 
-### Fazlar
+Plan Jetson Orin Nano, global shutter kamera ve kızılötesi aydınlatma varsayıyordu. Hiçbiri yoktu, uç cihazda ölçüm yapılmadı. Neyin neden düştüğü [ön raporda](docs/on-rapor.md).
 
-| faz | konu | durum |
-|---|---|---|
-| 0 | Sentetik üreteç + gerçek veri toplama | ✅ |
-| 1 | Köşe regresyonu + kabul etme kapısı | ✅ |
-| 2 | Tanıma modeli (CTC) + gerçek veriyle ince ayar | ✅ |
-| 3 | Kısıtlı çözümleme (C++) + güven kalibrasyonu | ✅ |
-| 4 | ONNX + TensorRT FP16 (T4'te ölçüldü) | ✅ |
-| 5 | Zamansal oylama, ByteTrack takibi, C++ boru hattı | ✅ |
-| 6 | Uç cihaz ölçümleri | ❌ kapsam dışı — donanım yok |
+## Günlükten
 
----
+[Ölçüm günlüğü](docs/veri-olcumleri.md) 26 bölüm. Yanlış çıkanlar silinmedi, düzeltmeleriyle birlikte duruyor.
 
-## Neden bu proje böyle kuruldu
+- Plan 35° yatay açı varsayıyordu, 272 gerçek plakada 7° çıktı. Genişlik ortancası da 167 piksel değil 105'ti. Üreteç ikisine göre yeniden ayarlandı (bölüm 8-11).
+- Üreteç üç harfli ve üç rakamlı plakaları hiç çizmiyordu, oysa gerçek plakaların %54'ü öyle. Çözümleyiciye plaka biçimi öğretilirken ortaya çıktı (bölüm 14).
+- Hat bir ara okunacak hiçbir şey olmayan kırpmalarda tam güvenle plaka uyduruyordu. Artık "okuyamadım" diyebiliyor (bölüm 20-21).
+- Bir GPU tablosunun dört satırı da işlemcide koşmuştu. Hızlanma 1,02 kat çıkmış ve "modeller küçük" diye makul görünmüştü (bölüm 24).
+- Üç olumsuz sonuç: ortak gövdeli eğitim iki işi birden bozdu, C++ hattı Python'dan yavaş çıktı, TensorRT FP32 küçük modellere bir şey kazandırmadı (bölüm 21, 23, 24).
 
-Elimizdeki plan Jetson Orin Nano, global shutter kamera ve IR aydınlatma
-varsayıyordu. Hiçbiri yok. [docs/on-rapor.md](docs/on-rapor.md) planı gerçek
-kısıtlara oturtuyor ve neyin **neden** düştüğünü yazıyor — tez cümlesi dahil:
-"uç cihazda 30 FPS" yerine "bulut GPU'da ölçüldü, uç cihaz ölçümü yapılmadı".
+## Veri neden depoda yok
 
-Kamera yerine elde olan dashcam kaydı kullanıldı.
+Plaka Türkiye'de kişisel veri. Kırpmanın dosya adı videoyu ve saniyeyi, etiket dosyası da metni tutuyor. Birlikte plaka, yer ve zaman ediyorlar. Eğitilmiş ağırlıklar da aynı sebeple dışarıda.
 
----
-
-## Ölçüm disiplini
-
-Bu projede asıl iş model eğitmek değil, **sayıların yalan söylememesini
-sağlamak**. Ayrıntısı [docs/veri-olcumleri.md](docs/veri-olcumleri.md) içinde.
-Birkaç örnek:
-
-**Test kümesi hiçbir karara girmiyor.** Doğrulama plakaya göre ikiye bölündü:
-biri epoch ve eşik seçiminde kullanılıyor, diğeri yalnızca sonda bir kez
-okunuyor. İki model ayırt edilemediğinde rapor kümesindeki skoruna bakıp
-seçim yapmak reddedildi ([bölüm 13, 16](docs/veri-olcumleri.md)).
-
-**Üreteç tahminle değil ölçümle ayarlandı.** Önce 272 gerçek plaka
-etiketlendi, sonra üreteç onlara bakılarak kalibre edildi. Plan yatay
-perspektif için ±35° öneriyordu; ölçülen ~7°. Ölçek `uniform(55, 280)` ile
-örnekleniyordu, ortancası 167; gerçeğin ortancası 105. Artık gerçek
-genişlikler bootstrap ediliyor.
-
-**Aynı hata üç kez tekrarlandı ve deseni yazıldı.** Ölçek doğru ölçülüp yanlış
-örneklendi; perspektif doğru ölçülüp yanlış aşamaya taşındı; plaka geometrisi
-doğru çizilip yanlış kadrajda sunuldu. Üçünde de ölçüm kusursuzdu — yanlış
-olan, ölçümün **nereye ait olduğuydu** ([bölüm 11](docs/veri-olcumleri.md)).
-
-**Beklentiye uyan yanlış sayı, yanlış görünen yanlış sayıdan tehlikeli.** Bir
-GPU ölçümü dört satırın dördü de CPU olan bir tablo üretti ve hızlanma 1.02x
-çıktığı için "modeller küçük" diye makul göründü. Betiğin kendi stderr'i
-"CPU'ya düşülüyor" yazarken tablosu "TensorRT FP16" diyordu
-([bölüm 24](docs/veri-olcumleri.md)).
-
-**Bir sonuç yanlış çıktı ve düzeltildi, silinmedi.** 180 kırpmayla "gecede
-keskinlik okunabilirliği öngörmüyor" sonucuna varılmıştı. Öngörüyor: %1'den
-%62'ye. İlk ölçüm sıralı kuyruğun yalnızca üst ucundan geliyordu.
-
-**Negatif sonuçlar da kayıtta.** Ortak gövdeli çok görevli öğrenme iki işi
-birden bozdu; C++ boru hattı Python'dan yavaş çıktı; TensorRT FP32 küçük
-modellerde hiçbir şey kazandırmadı. Üçü de ölçülmeseydi tersi aynı derecede
-inandırıcı görünürdü.
-
----
-
-## Veri, ve neden depoda yok
-
-Gerçek plaka görüntüleri ve metinleri **depoda değil**. Plaka Türkiye'de
-kişisel veri; kırpmanın kendisi "bağlamsız" sayılabilirdi ama dosya adı kaynak
-videoyu ve saniyeyi kodluyor, etiket dosyası da metni ona bağlıyor — birleşim
-plaka + yer + zaman ediyor. Eğitilmiş ağırlıklar (`*.pt`, `onnx/`) de aynı
-sebeple dışarıda.
-
-Etiketlemenin ölçüsü: 2119 araç kırpması gözden geçirildi, **yalnızca %38'inde
-okunur plaka vardı** (811 kırpma / 272 plaka). Kalanı 706 plakasız + 602
-okunmaz. Bu oran boru hattı düzeyindeki verimi belirliyor ve bölüm 10-18'deki
-her doğruluk sayısının yazılmamış koşuluydu
-([bölüm 20](docs/veri-olcumleri.md)).
-
-Depoda yayınlanan şey **kod ve sentetik boru hattı**. Sentetik üreteç tek
-komutla çalışıyor ve kimsenin verisine ihtiyaç duymuyor:
+Depoda kod, sentetik üreteç ve plaka metni içermeyen sonuç tabloları var. Üreteç kimsenin verisine ihtiyaç duymuyor:
 
 ```bash
 python scripts/generate_plates.py --adet 200 --sheet    # örnek tabakası
-python scripts/generate_plates.py --adet 100000         # ~29 dk
+python scripts/generate_plates.py --adet 100000         # yaklaşık 29 dakika
 ```
 
----
+## Çalıştırma
 
-## Akış
+**Sonuçları yeniden hesaplamak** (görüntü ve model gerekmez)
+
+```bash
+pip install numpy opencv-python-headless pillow pytest
+g++ -O2 -std=c++17 -o cpp/decode.exe cpp/decode.cpp
+python scripts/capraz.py --ozet
+pytest
+```
 
 **Veri**
 
 ```bash
-python scripts/harvest_plates.py <video>        # araç kırpmaları çıkar
-python scripts/build_queue.py --kaynak <kayit>  # keskinliğe göre sırala
-python scripts/label_plates.py --only <kuyruk>  # 4 köşe + metin
-python scripts/export_plates.py                 # dikleştir ve ölç
-python scripts/generate_plates.py --adet 100000 # sentetik küme
+python scripts/harvest_plates.py <video>        # araç kırpmalarını çıkarır
+python scripts/build_queue.py --kaynak <kayit>  # keskinliğe göre sıralar
+python scripts/label_plates.py --only <kuyruk>  # dört köşe ve metin
+python scripts/export_plates.py                 # dikleştirir ve ölçer
 ```
 
-**Modeller**
+**Eğitim ve ölçüm**
 
 ```bash
-python scripts/train_recognizer.py --cihaz cuda --epoch 20   # bulutta
-python scripts/finetune.py                      # gerçek veriyle ince ayar
-python scripts/train_corners.py                 # köşe regresyonu
+python scripts/train_recognizer.py --cihaz cuda --epoch 20   # sentetik plakalarla, bulutta
+python scripts/capraz.py                        # sekiz tur: ince ayar, köşe modeli, ölçüm
+python scripts/finetune.py                      # tek bölme, ilk sürümdeki gibi
+python scripts/train_corners.py
 python scripts/train_presence.py                # "okunur plaka var mı" kapısı
-```
-
-**Çözümleme ve ölçüm**
-
-```bash
-g++ -O2 -std=c++17 -o cpp/decode.exe cpp/decode.cpp
-python scripts/export_logits.py && ./cpp/decode.exe
-python scripts/score_decoder.py                 # kısıtın kazancı
-python scripts/calibrate.py                     # güven eğrisi
 python scripts/end_to_end.py                    # köşe hatasının bedeli
-python scripts/vote.py                          # zamansal oylama
-python scripts/track_pipeline.py                # ByteTrack + uçtan uca
-python scripts/benchmark.py                     # gecikme
+python scripts/track_pipeline.py                # videoda ByteTrack ile
 ```
+
+`capraz.py` işlemcide tur başına 6 ile 8 saat arası sürüyor. Turlar `--turlar 1 2 --cekirdek 1` ile ayrı süreçlere bölünebiliyor, yarım kalan koşu kaldığı turdan devam ediyor.
 
 **Dağıtım**
 
 ```bash
-python scripts/export_onnx.py                   # ONNX + sayısal doğrulama
+python scripts/export_onnx.py                   # ONNX ve sayısal karşılaştırma
 g++ -O2 -std=c++17 -o cpp/pipeline.exe cpp/pipeline.cpp -Icpp/dis
-python scripts/compare_cpp.py                   # C++ ile Python aynı mı
-python scripts/trt_paket.py                     # TensorRT için bulut paketi
+python scripts/compare_cpp.py                   # C++ ile Python aynı şeyi mi söylüyor
+python scripts/trt_paket.py                     # TensorRT ölçümü için bulut paketi
 ```
 
-**Testler**
+Betiklerin varsayılan cihazı işlemci. Bu makinedeki GTX 1080 ağır yük altında dört kez düştü, o yüzden GPU açıkça istenmeden kullanılmıyor.
 
-```bash
-python tests/test_dilbilgisi.py                 # plaka dilbilgisi, C++/Python
-python tests/test_etiketleme.py                 # etiketleyici kip davranışı
-```
+## Lisans
 
-Eğitim **bulutta** yapılır. Yerel GTX 1080 ağır yük altında dört kez düştü;
-sonuncusu `cuda if available` diyen bir betikti ve makineyi resetletti. Cihaz
-varsayılanı `cpu`, GPU açıkça istenmeli.
+Kod MIT. Araç bulucu Ultralytics YOLOv8n ve kendi lisansına (AGPL-3.0) bağlı.
 
 ---
 
 ## English
 
-A Turkish licence plate recogniser built around a synthetic data pipeline,
-because the plan it started from assumed hardware that does not exist here — no
-Jetson, no global shutter camera, no IR illuminator.
+A pipeline that reads Turkish licence plates in dashcam footage. The recogniser learns first from synthetic plates, drawn by a generator in this repository, and then from real ones, 272 of them labelled by hand. A decoder in C++ rules out strings that no Turkish plate can have, and the readings of several frames vote.
 
-**The result.** On a 34-plate test set that entered no decision, the full
-automatic pipeline reads **18 plates** correctly; with corners marked by hand
-rather than predicted it reads 22. The second number is the recogniser's own
-performance and the first is the system's, and this page leads with both
-because only one of them is what a camera would deliver. Even that four-plate
-gap is not resolvable here: of ten discordant plates seven are losses and three
-are gains, McNemar p ≈ 0.34.
+**155 of 272 plates (57%) are read with no help.** Every plate was read by models that had never seen it in training.
 
-**How it got there.** Synthetic-only training read 4 of 34. Fine-tuning on real
-plates took it to 18, a constrained beam search in C++ over the Turkish plate
-grammar to 22, and putting a model in place of the hand-marked corners brought
-it back to 18. Every step is measured; the log runs to 25 sections.
+| step | plates read | 95% interval |
+|---|---|---|
+| synthetic plates only | 25 / 272 | 6 to 13% |
+| + fine-tuned on real plates | 151 / 272 | 50 to 61% |
+| + decoder that knows the plate format (C++) | 184 / 272 | 62 to 73% |
+| **+ a model finds the corners, not a person** | **155 / 272** | **51 to 63%** |
 
-**The work is mostly in making the numbers honest.** Validation is split by
-plate into a half that chooses epochs and thresholds and a half that is read
-once at the end. When two models could not be told apart on the selection half,
-picking the one that scored higher on the report half was refused, because that
-would have turned the reported number into a decision.
+In the first three rows a person marked the four corners of each plate. There is no such person on the road, so the last row is the one that counts.
 
-**Three failures share one shape.** The scale distribution was measured
-correctly and sampled wrongly; the perspective was measured correctly and
-carried to the wrong stage; the plate geometry was drawn correctly and framed
-wrongly. Each measurement was sound. What was wrong each time was where it
-belonged.
+**Where it loses.** Even with corners marked by a person 88 plates are misread, and that is the largest loss. On top of it, with its own corners the pipeline loses 41 plates and gains 12 (McNemar p < 0.001). Reading drops as the corners drift, and collapses once they are off by more than 5% of the plate width. Plates seen in five or more frames are read 90% of the time, plates seen in a single frame 49%.
 
-**A wrong number that matches your expectation is worse than one that looks
-wrong.** A GPU benchmark once produced a four-row table in which every row was
-the CPU, and 1.02x looked plausible for small launch-bound models. The script's
-own stderr said it was falling back to the CPU while its summary said TensorRT
-FP16.
+**What version 2 changed.** The first version was measured on 34 plates and read 18. Its 95% interval ran from 37% to 69%, too wide to say what the corner model costs. Now the same recipe is trained eight times from the start, each time with a different 34 plates kept aside. The share stays about where it was, the interval shrinks to 51 to 63%, and the cost of the corner model can now be told apart from chance. The published script for the corner model turned out to train a design that had been tried and dropped. It is fixed and reproduces the first version's numbers.
 
-**Negative results are kept.** Multi-task training on a shared body damaged
-both tasks; the C++ pipeline came out slower than Python because hand-written
-image operations lose to OpenCV's kernels; TensorRT at FP32 bought nothing for
-models this small. Unmeasured, the opposite would have been just as believable.
+**What the number leaves out.** Epochs, learning rate and the voting rule were chosen in the first version, on plates that are now test plates in one of the eight rounds. Which crops show the same plate is given, so tracking errors are not counted. The set only holds plates that a person could read, 38% of the vehicle crops that were looked at. There are only three recordings, one by day, one in rain and one at night.
 
-**Speed.** 115.4 ms per frame on this machine's CPU, 8.7 FPS. On a T4 the two
-GPU stages come to 8.93 ms per frame, with TensorRT FP16 giving 24.7x on the
-detector and 5.4x on the recogniser while all 157 plates still decode
-identically and detection boxes move by 0.022 px on average. Not real-time at
-the 60 fps the footage was recorded at; comfortably enough for a task where a
-vehicle stays in shot for seconds.
+**Speed.** 115.4 ms per frame on this laptop's CPU. On a rented T4 the GPU part takes 8.93 ms per frame, where TensorRT FP16 runs the detector 24.7 times and the recogniser 5.4 times faster than that machine's own CPU, and all 157 crops still decode to the same plates. Nothing was measured on an edge device, because there was none.
 
-**Real plate images, texts and trained weights are not in this repository.** A
-plate is personal data; a crop alone might be context-free, but the filename
-encodes the source recording and timestamp and the label file ties the text to
-it. What is published is the code and the synthetic pipeline, which needs
-nobody's data to run.
+**Real plates are not in this repository.** A plate is personal data in Türkiye, and the file names hold the video and the second. What is here is the code, the generator, and result tables without any plate text, from which `pytest` recomputes every number above.

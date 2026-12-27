@@ -19,8 +19,8 @@
 // (3,3) bu listeye SONRADAN eklendi. Uretecte yoktu ve 272 gercek plakanin
 // 146'si (%54) tam olarak o duzende. Bu dilbilgisiyle olcum yapmadan once
 // gercek etiketlere karsi sinandi: 272 plakanin 270'ini kabul ediyor.
-// Kabul etmedigi ikisi '013426' ve 'E83KZV' - hicbir Turk plakasi bicimine
-// uymuyorlar, muhtemelen etiketleme hatasi. Kisitin bedeli bu: bicime
+// Kabul etmedigi ikisinin biri alti rakam, oteki harfle basliyor. Hicbir Turk
+// plakasi bicimine uymuyorlar, muhtemelen etiketleme hatasi. Kisitin bedeli bu: bicime
 // uymayan plaka ASLA dogru okunamaz. %0.7 ve bilerek odendi.
 //
 // Bu baslik decode.exe ile pipeline.exe arasinda PAYLASILIYOR. Iki ayri

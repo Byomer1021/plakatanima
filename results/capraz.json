@@ -1,0 +1,136 @@
+{
+  "plaka": 272,
+  "kirpma": 811,
+  "dogru": {
+    "sentetik": 25,
+    "ince": 151,
+    "cozumleyici": 184,
+    "tam": 155
+  },
+  "aralik": {
+    "sentetik": [
+      0.063,
+      0.1322
+    ],
+    "ince": [
+      0.4957,
+      0.613
+    ],
+    "cozumleyici": [
+      0.6187,
+      0.7293
+    ],
+    "tam": [
+      0.5104,
+      0.6273
+    ]
+  },
+  "cozumleyicinin_katkisi": {
+    "kayip": 2,
+    "kazanc": 35,
+    "p": 0.0
+  },
+  "kose_modelinin_bedeli": {
+    "kayip": 41,
+    "kazanc": 12,
+    "p": 8e-05
+  },
+  "tam_kayit": {
+    "istabul_yagmur": [
+      33,
+      49
+    ],
+    "istanbul_gece": [
+      19,
+      34
+    ],
+    "maltepe": [
+      103,
+      189
+    ]
+  },
+  "tam_tur": {
+    "0": [
+      17,
+      34
+    ],
+    "1": [
+      20,
+      34
+    ],
+    "2": [
+      16,
+      34
+    ],
+    "3": [
+      20,
+      34
+    ],
+    "4": [
+      23,
+      34
+    ],
+    "5": [
+      19,
+      34
+    ],
+    "6": [
+      20,
+      34
+    ],
+    "7": [
+      20,
+      34
+    ]
+  },
+  "tam_tek_kare": [
+    95,
+    194
+  ],
+  "tam_iki_dort_kare": [
+    33,
+    48
+  ],
+  "tam_bes_ve_ustu": [
+    27,
+    30
+  ],
+  "kose_kaybi_tek_kareli": 33,
+  "kirpma_dogru": {
+    "sentetik": 80,
+    "ince": 527,
+    "cozumleyici": 608,
+    "tam": 491
+  },
+  "kose_hatasi": {
+    "ortanca": 0.0274,
+    "ortalama": 0.0813,
+    "yuzde_besi_asan": 0.1652
+  },
+  "kose_hatasina_gore_tam": [
+    [
+      0.0,
+      0.03,
+      338,
+      447
+    ],
+    [
+      0.03,
+      0.05,
+      132,
+      230
+    ],
+    [
+      0.05,
+      0.1,
+      19,
+      81
+    ],
+    [
+      0.1,
+      null,
+      2,
+      53
+    ]
+  ]
+}
